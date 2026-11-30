@@ -84,7 +84,7 @@
   let timer = 0;
   const log = []; // what was hidden, for the debug button
 
-  const isPaused = () => !settings.enabled || settings.sites[SITE] === false;
+  const isPaused = () => !settings.enabled || settings.sites[SITE] === false || location.hostname === "secure.soundcloud.com";
   // A real log-in page has a form to fill in. When the address says "login" but the page only shows the
   // profile or feed with a prompt on top (the app switched the address by itself), it is still a wall.
   const onLoginPage = () =>
@@ -180,29 +180,40 @@
   const X_PROMO =
     /continue to x\b|full profile|don.t miss what.s happening|people on x are the first to know|weiter zu x\b|zum vollst[aä]ndigen profil|verpasse nicht|verpass nichts|continuer sur x\b|ne manquez pas|no te pierdas lo que/i;
 
-  // SoundCloud: the sign-in pop-up is a fixed wrapper (.webAuthContainerWrapper) plus an empty .auth-modal backdrop,
-  // opened by almost any click (play, like ...). When the click was on a Sign in / Create account button the person
-  // wants it: it is marked and left alone. Everything else is a wall.
-  let authClickAt = 0;
+  // SoundCloud preloads its sign-in window (.webAuthContainerWrapper, an iframe) and reuses it, and shows it with an
+  // .auth-modal backdrop after almost any click (play, like ...). So nothing is marked for good: content.css hides
+  // both unless <html> carries data-logsmith-sc-login, which a click on a Sign in / Create account button sets.
+  const SC_AUTH = ".auth-modal,.webAuthContainerWrapper";
+  const SC_LOGIN = "data-logsmith-sc-login";
+  const scOwned = (el) => SITE === "soundcloud" && !!(el.closest && el.closest(SC_AUTH));
+  let scClosed = new WeakSet();
   addEventListener(
     "click",
     (e) => {
-      const b = e.isTrusted && e.target && e.target.closest && e.target.closest('a,button,[role="button"]');
+      if (SITE !== "soundcloud" || !e.isTrusted || !e.target || !e.target.closest || scOwned(e.target)) return;
+      const b = e.target.closest('a,button,[role="button"]');
       const t = b ? (b.innerText || b.getAttribute("aria-label") || b.title || "").trim() : "";
-      if (t && t.length <= 40 && authText(t)) authClickAt = Date.now();
+      ROOT.toggleAttribute(SC_LOGIN, t.length > 0 && t.length <= 40 && authText(t));
+      scClosed = new WeakSet();
     },
     true
   );
-  const SC_AUTH = ".auth-modal,.webAuthContainerWrapper";
+  // A pop-up nobody asked for: close it the way a person would, so the page gets its own state back
+  function closeSoundCloudPopup() {
+    if (SITE !== "soundcloud" || ROOT.hasAttribute(SC_LOGIN)) return;
+    const modal = document.querySelector(".auth-modal");
+    if (!modal || scClosed.has(modal)) return;
+    scClosed.add(modal);
+    log.push({ tag: "soundcloud", text: "closed the sign-in pop-up", at: Date.now() });
+    modal.querySelector(".modal__closeButton")?.click();
+    removed++;
+    unlocked = true;
+    ROOT.setAttribute("data-logsmith-unlocked", "");
+    report();
+  }
+
   function isWall(el) {
-    if (SITE === "soundcloud" && el.matches && el.matches(SC_AUTH)) {
-      if (el.hasAttribute("data-logsmith-ok")) return false;
-      if (Date.now() - authClickAt < 4000) {
-        el.setAttribute("data-logsmith-ok", "");
-        return false;
-      }
-      return shown(el);
-    }
+    if (scOwned(el)) return false;
     if (!shown(el)) return false;
     if (siteChrome(el)) return false;
     if (el.closest('header,nav,[role="banner"],[role="navigation"],[role="menu"],[role="tooltip"],[role="listbox"]')) return false;
@@ -279,7 +290,7 @@
       const parent = p.parentElement;
       if (!parent) break;
       for (const sib of parent.children) {
-        if (sib === p || sib.hasAttribute(WALL) || !covers(sib)) continue;
+        if (sib === p || sib.hasAttribute(WALL) || scOwned(sib) || !covers(sib)) continue;
         if ((sib.innerText || "").trim() || sib.querySelector("video,img,canvas,article,main")) continue;
         sib.setAttribute(WALL, "backdrop");
       }
@@ -294,6 +305,7 @@
     el.nodeType === 1 &&
     !el.hasAttribute(WALL) &&
     !el.hasAttribute(HOLD) &&
+    !scOwned(el) &&
     !(el.textContent || "").trim() &&
     !el.querySelector("video,img,canvas,svg,input,iframe") &&
     covers(el);
@@ -368,6 +380,7 @@
 
   function dismiss(el) {
     const root = climb(el);
+    if (scOwned(root)) return;
     if (siteChrome(root)) return; // never take the site's own bar with a prompt inside it
     log.push({ tag: root.tagName.toLowerCase(), text: (root.innerText || "").replace(/\s+/g, " ").slice(0, 120), at: Date.now() });
     tryClose(root);
@@ -389,7 +402,7 @@
     for (const el of document.elementsFromPoint(innerWidth / 2, innerHeight / 2)) {
       if (el === document.body || el === ROOT) break;
       const layer = nearestLayer(el);
-      if (!layer || layer.hasAttribute(WALL) || !covers(layer)) continue;
+      if (!layer || layer.hasAttribute(WALL) || scOwned(layer) || !covers(layer)) continue;
       if ((layer.innerText || "").trim() || layer.querySelector("video,img,canvas,svg,input,button,a,article,main")) continue;
       layer.setAttribute(WALL, "backdrop");
     }
@@ -653,6 +666,7 @@
       }
     }
     if (SITE === "x" && !onLoginPage()) sweepXPromos();
+    closeSoundCloudPopup();
     release();
     clearPending();
     settleHolds(false);
@@ -664,7 +678,7 @@
   function clearPending() {
     const now = performance.now();
     for (const el of document.querySelectorAll(PENDING_SEL)) {
-      if (el.hasAttribute(WALL)) continue;
+      if (el.hasAttribute(WALL) || scOwned(el)) continue;
       if (!firstSeen.has(el)) firstSeen.set(el, now);
       const text = (el.innerText || "").trim();
       if (SITE === "x" && text && text.length <= 240 && X_PROMO.test(text) && !el.querySelector("article,main,video")) {

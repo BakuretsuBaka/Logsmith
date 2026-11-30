@@ -29,3 +29,9 @@ html[data-logsmith="on"] [aria-modal="true"]:not([data-logsmith-ok]) {
 html[data-logsmith="on"] [data-logsmith-hold] {
   clip-path: inset(100%) !important;
 }
+
+/* SoundCloud's sign-in pop-up, unless a Sign in / Create account button was clicked (see content.js) */
+html[data-logsmith="on"]:not([data-logsmith-sc-login]) .auth-modal,
+html[data-logsmith="on"]:not([data-logsmith-sc-login]) .webAuthContainerWrapper {
+  display: none !important;
+}
