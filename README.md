@@ -6,8 +6,10 @@ A browser extension (Chrome and Firefox, Manifest V3) that keeps social sites us
 
 ## What it does
 
-- **Hides login walls and sign-up pop-ups.** An overlay counts as a wall when it is a dialog or a fixed layer with a short text that asks for an account ("Log in to continue", "Sign up to see more", "Anmelden", "Se connecter", and so on in many languages) and a login or sign-up control. Its dimming layer goes with it.
+- **Hides login walls and sign-up pop-ups.** An overlay counts as a wall when it is a dialog or a fixed layer with a short text that asks for an account ("Log in to continue", "Sign up to see more", "Anmelden", "Se connecter", and so on in many languages) and a login or sign-up control. Its dimming layer goes with it. Walls are removed before the page is first drawn, so they do not flash up.
 - **Gives the page back.** Scrolling is unlocked, the blur over the content is removed, and content that was made unclickable works again.
+- **Opens posts the way a fresh visit would.** On Instagram (posts, reels and the author's profile) and Pinterest (pins), a click inside the site's app shows a login prompt, while the same address opened in a new tab works. Logsmith turns such a click into a normal page load of that address.
+- **Video full screen on X.** Where X ties a video's full-screen button to an account, Logsmith asks the browser for its own full-screen mode on that video instead.
 - **Stops automatic jumps to the login screen.** A single-page site that pushes `/login` on its own after a while (nobody clicked anything) is ignored. Your own clicks on Log in always work, and so do real login pages.
 - **Leaves everything else alone.** The Log in button in the page header, share dialogs, a post opened in a dialog: untouched.
 - **Per-site switches.** One toggle in the popup for the current site, a master switch, and a list of all sites. The toolbar icon turns grey where Logsmith is off and shows a badge with the number of walls it hid.
