@@ -678,7 +678,11 @@
   function clearPending() {
     const now = performance.now();
     for (const el of document.querySelectorAll(PENDING_SEL)) {
-      if (el.hasAttribute(WALL) || scOwned(el)) continue;
+      if (el.hasAttribute(WALL)) continue;
+      if (scOwned(el)) {
+        el.setAttribute("data-logsmith-ok", ""); // SoundCloud's sign-in dialog is never a wall: un-clip it (content.css clips unjudged dialogs)
+        continue;
+      }
       if (!firstSeen.has(el)) firstSeen.set(el, now);
       const text = (el.innerText || "").trim();
       if (SITE === "x" && text && text.length <= 240 && X_PROMO.test(text) && !el.querySelector("article,main,video")) {
