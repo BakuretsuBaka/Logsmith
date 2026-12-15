@@ -1,3 +1,5 @@
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-bakubaka-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/bakubaka)
+
 <p align="center"><img src="icons/icon-128.png" width="96" alt="Logsmith icon"></p>
 
 <h1 align="center">Logsmith</h1>
